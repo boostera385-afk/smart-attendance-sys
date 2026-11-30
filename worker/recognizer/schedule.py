@@ -64,12 +64,12 @@ def next_change(shifts: list[dict], now_local: dt.datetime, m: Margins) -> str:
 
 def active_shifts(shift_rows: list[dict], assignments: list[dict], overrides: list[dict], active_emps: set[str],
                   today: dt.date) -> list[dict]:
-    """Shifts that can apply to active employees around `today`: personal shifts, current assignments, overrides."""
+    """Shifts that can apply to active employees around `today`: current assignments and overrides.
+
+    Personal shift rows alone don't count — old schedules and one-day hours stay in `shifts` after they end.
+    """
     by_id = {s["id"]: s for s in shift_rows}
     picked: dict[str, dict] = {}
-    for s in shift_rows:
-        if s.get("employee_id") in active_emps:
-            picked[f"{s['id']}:{sorted(s.get('working_days') or [])}"] = {**s, "days": s.get("working_days")}
     for a in assignments:
         s = by_id.get(a["shift_id"])
         if not s or a["employee_id"] not in active_emps:

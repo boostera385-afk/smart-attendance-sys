@@ -55,9 +55,16 @@ class WindowTest(unittest.TestCase):
             {"id": "a", "employee_id": None, "kind": "fixed", "start_time": "14:00", "end_time": "22:00", "working_days": [1]},
             {"id": "gone", "employee_id": "e9", "kind": "fixed", "start_time": "05:00", "end_time": "06:00", "working_days": [1]},
         ]
-        asg = [{"employee_id": "e2", "shift_id": "a", "effective_from": "2026-11-01", "effective_to": None, "days": None}]
+        asg = [
+            {"employee_id": "e2", "shift_id": "a", "effective_from": "2026-11-01", "effective_to": None, "days": None},
+            {"employee_id": "e1", "shift_id": "p", "effective_from": "2026-11-01", "effective_to": "2026-11-10", "days": None},
+            {"employee_id": "e9", "shift_id": "gone", "effective_from": "2026-11-01", "effective_to": None, "days": None},
+        ]
+        ov = [{"employee_id": "e1", "shift_id": "p", "work_date": "2026-11-30"}]
         got = active_shifts(rows, asg, [], {"e1", "e2"}, MON)
-        self.assertEqual(sorted(s["id"] for s in got), ["a", "p"])  # inactive employee's shift ignored
+        self.assertEqual([s["id"] for s in got], ["a"])  # ended assignment + inactive employee ignored
+        got = active_shifts(rows, asg, ov, {"e1", "e2"}, MON)
+        self.assertEqual(sorted(s["id"] for s in got), ["a", "p"])  # one-day override counts
 
 
 if __name__ == "__main__":
