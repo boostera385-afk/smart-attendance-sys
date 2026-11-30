@@ -16,6 +16,7 @@ import signal
 import threading
 import time
 import uuid
+from zoneinfo import ZoneInfo
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import cv2
@@ -24,6 +25,7 @@ import numpy as np
 from .config import Config
 from .ezviz import QUOTA_CODE, Ezviz, EzvizError
 from .faces import FaceEngine, Gallery, Voter, decode_image
+from .schedule import Margins, active_shifts, is_active, next_change
 from .supa import Supa, parse_vector, vector_literal
 
 log = logging.getLogger("worker")
@@ -49,6 +51,7 @@ class State:
         self.org_settings: dict[str, dict] = {}
         self.camera_health: dict[str, tuple[str, str | None]] = {}  # id → (status, error)
         self.last_sync = time.time()
+        self.shifts: list[dict] = []
 
 
 class Worker:
@@ -60,6 +63,25 @@ class Worker:
         self.state = State()
         self.threads: dict[str, threading.Thread] = {}
         self.infer_lock = threading.Semaphore(2)  # cap concurrent ONNX runs on small instances
+        try:
+            self.tz: dt.tzinfo = ZoneInfo(cfg.timezone)
+        except Exception:  # noqa: BLE001 — no tz database (Windows / slim image): fixed offset, fine for PKT (no DST)
+            self.tz = dt.timezone(dt.timedelta(hours=cfg.utc_offset_hours))
+            log.warning("timezone %s not found, using UTC%+g", cfg.timezone, cfg.utc_offset_hours)
+        self.margins = Margins(*cfg.window_margins)
+
+    def in_window(self) -> bool:
+        if not self.cfg.stream_windows:
+            return True
+        with self.state.lock:
+            shifts = list(self.state.shifts)
+        return is_active(shifts, dt.datetime.now(self.tz), self.margins)
+
+    def idle_until(self) -> str:
+        with self.state.lock:
+            shifts = list(self.state.shifts)
+        nxt = next_change(shifts, dt.datetime.now(self.tz), self.margins)
+        return f"Idle outside shift window{' - resumes ' + nxt if nxt else ''}"
 
     # ------------------------------------------------------------------ sync
     def sync(self) -> None:
@@ -85,12 +107,23 @@ class Worker:
                 break
             offset += 1000
         settings = self.db.select("settings", {"select": "organization_id,value", "key": "eq.recognition"})
+        today = dt.datetime.now(self.tz).date()
+        shifts = active_shifts(
+            self.db.select("shifts", {"select": "id,employee_id,kind,start_time,end_time,working_days"}),
+            self.db.select("employee_shifts", {"select": "employee_id,shift_id,effective_from,effective_to,days"}),
+            self.db.select("shift_overrides", {
+                "select": "employee_id,shift_id,work_date", "shift_id": "not.is.null",
+                "and": f"(work_date.gte.{today - dt.timedelta(days=1)},work_date.lte.{today + dt.timedelta(days=1)})",
+            }),
+            active, today,
+        )
         with self.state.lock:
             self.state.cameras = {c["id"]: c for c in cams}
             self.state.gallery.load(rows)
             self.state.employee_dept = {e["id"]: e["department_id"] for e in emps}
             self.state.org_settings = {s["organization_id"]: s["value"] or {} for s in settings}
             self.state.last_sync = time.time()
+            self.state.shifts = shifts
         # heartbeats
         now = dt.datetime.now(dt.timezone.utc).isoformat()
         for cid, (status, err) in list(self.state.camera_health.items()):
@@ -108,8 +141,9 @@ class Worker:
                 t = threading.Thread(target=self.camera_loop, args=(cid,), name=f"cam-{cid[:8]}", daemon=True)
                 self.threads[cid] = t
                 t.start()
-        log.info("sync: %d cameras, %d face samples, %d active employees, EZVIZ calls today %s",
-                 len(cams), len(rows), len(active), self.ez.usage())
+        log.info("sync: %d cameras, %d face samples, %d active employees, %d shifts, %s, EZVIZ calls today %s",
+                 len(cams), len(rows), len(active), len(shifts),
+                 "in shift window" if self.in_window() else self.idle_until().lower(), self.ez.usage())
 
     # ------------------------------------------------------------ enrollment
     def enroll_pending(self) -> None:
@@ -155,6 +189,10 @@ class Worker:
         fps = max(0.2, float(cam.get("fps") or 2))
         stream_failures = 0
         while not shutdown.is_set() and cam["id"] in self.state.cameras:
+            if not self.in_window():
+                self.state.camera_health[cam["id"]] = ("offline", self.idle_until())
+                shutdown.wait(60)
+                continue
             if stream_failures < 3:
                 try:
                     url = cam["rtsp_url"] if cam.get("connection") != "ezviz_cloud" and cam.get("rtsp_url") else \
@@ -168,7 +206,14 @@ class Worker:
                     last = 0.0
                     got_frame = False
                     last_ok = time.time()
+                    last_window_check = time.time()
                     while not shutdown.is_set() and cam["id"] in self.state.cameras:
+                        if time.time() - last_window_check > 60:
+                            last_window_check = time.time()
+                            if not self.in_window():
+                                log.info("%s: shift window closed, stopping stream", cam["name"])
+                                got_frame = True  # a normal stop, not a failure
+                                break
                         if not cap.grab():
                             if time.time() - last_ok > (15 if got_frame else 60):
                                 break
@@ -206,7 +251,8 @@ class Worker:
                 log.info("%s: using snapshot mode", cam["name"])
             # snapshot fallback (retry the stream every 10 min)
             started = time.time()
-            while not shutdown.is_set() and time.time() - started < 600 and cam["id"] in self.state.cameras:
+            while not shutdown.is_set() and time.time() - started < 600 and cam["id"] in self.state.cameras \
+                    and self.in_window():
                 try:
                     img = decode_image(self.ez.capture(cam["ezviz_serial"], cam["ezviz_channel"]))
                     self.state.camera_health[cam["id"]] = ("online", None)
@@ -226,23 +272,35 @@ class Worker:
         voter = Voter(self.cfg.votes, self.cfg.vote_window)
         last_write: dict[str, float] = {}
         unknown_recent: list[tuple[float, np.ndarray]] = []
+        prev_small: np.ndarray | None = None
+        had_face = False
+        last_full = 0.0
         try:
             for frame in self.frames(cam):
                 cam = self.state.cameras.get(cid)
                 if cam is None:
                     break
-                self.process_frame(cam, frame, voter, last_write, unknown_recent)
+                # Motion gate: skip face detection on an unchanged, empty scene (saves CPU).
+                # Always process while a face was just seen (people standing still) and at least every 5 s.
+                small = cv2.cvtColor(cv2.resize(frame, (160, 90), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+                moving = prev_small is None or float(cv2.absdiff(small, prev_small).mean()) >= self.cfg.motion_threshold
+                prev_small = small
+                if not (moving or had_face or time.time() - last_full >= 5):
+                    continue
+                last_full = time.time()
+                had_face = self.process_frame(cam, frame, voter, last_write, unknown_recent)
         except Exception:  # noqa: BLE001
             log.exception("camera %s crashed; restarts on next sync", cid)
             self.state.camera_health[cid] = ("error", "worker error, restarting")
 
     def process_frame(self, cam: dict, frame: np.ndarray, voter: Voter, last_write: dict[str, float],
-                      unknown_recent: list[tuple[float, np.ndarray]]) -> None:
+                      unknown_recent: list[tuple[float, np.ndarray]]) -> bool:
+        """Returns True when at least one usable face was in the frame."""
         settings = self.state.org_settings.get(cam["organization_id"], {})
         threshold = float(cam.get("match_threshold") or settings.get("threshold") or self.cfg.match_threshold)
         faces = [f for f in self.engine.detect(frame) if f.width >= self.cfg.min_face_px][:5]
         if not faces:
-            return
+            return False
         now = time.time()
         allowed = None
         if cam.get("department_id"):
@@ -258,6 +316,7 @@ class Worker:
                     self.record(cam, emp, score, frame, f)
             elif score < threshold - 0.08 and f.width >= self.cfg.min_face_px * 1.3 and f.score >= 0.9:
                 self.unknown(cam, frame, f, v, emp, score, unknown_recent)
+        return True
 
     def record(self, cam: dict, emp: str, score: float, frame: np.ndarray, face) -> None:
         path = f"{cam['organization_id']}/{dt.date.today():%Y/%m/%d}/{uuid.uuid4()}.jpg"
