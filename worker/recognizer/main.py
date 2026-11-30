@@ -55,7 +55,7 @@ class Worker:
     def __init__(self, cfg: Config):
         self.cfg = cfg
         self.db = Supa(cfg.supabase_url, cfg.supabase_key)
-        self.ez = Ezviz(cfg.ezviz_key, cfg.ezviz_secret, cfg.ezviz_base, cfg.ezviz_daily_budget)
+        self.ez = Ezviz(cfg.ezviz_key, cfg.ezviz_secret, cfg.ezviz_base, cfg.ezviz_daily_budget, cfg.ezviz_capture_budget)
         self.engine = FaceEngine(cfg.models_dir)
         self.state = State()
         self.threads: dict[str, threading.Thread] = {}
@@ -108,7 +108,8 @@ class Worker:
                 t = threading.Thread(target=self.camera_loop, args=(cid,), name=f"cam-{cid[:8]}", daemon=True)
                 self.threads[cid] = t
                 t.start()
-        log.info("sync: %d cameras, %d face samples, %d active employees", len(cams), len(rows), len(active))
+        log.info("sync: %d cameras, %d face samples, %d active employees, EZVIZ calls today %s",
+                 len(cams), len(rows), len(active), self.ez.usage())
 
     # ------------------------------------------------------------ enrollment
     def enroll_pending(self) -> None:
@@ -160,6 +161,8 @@ class Worker:
                         self.ez.hls_url(cam["ezviz_serial"], cam["ezviz_channel"])
                     cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
                     if not cap.isOpened():
+                        if cam.get("connection") == "ezviz_cloud":
+                            self.ez.hls_url(cam["ezviz_serial"], cam["ezviz_channel"], fresh=True)  # address may be stale
                         raise RuntimeError("stream did not open")
                     # EZVIZ starts the HLS stream on demand: the first segment can take 10–40 s
                     last = 0.0

@@ -21,7 +21,8 @@ class Config:
     ezviz_key: str
     ezviz_secret: str
     ezviz_base: str
-    ezviz_daily_budget: int     # our own cap on EZVIZ API calls per UTC day (account quota is 1000)
+    ezviz_daily_budget: int     # our own cap on general EZVIZ calls per UTC day (free plan: 10,000)
+    ezviz_capture_budget: int   # our own cap on snapshot captures per UTC day (free plan: 1,000)
     models_dir: Path
     match_threshold: float      # cosine similarity needed to accept a match (camera override wins)
     match_margin: float         # best must beat the next person by this much
@@ -40,7 +41,8 @@ class Config:
             ezviz_key=_env("EZVIZ_APP_KEY"),
             ezviz_secret=_env("EZVIZ_APP_SECRET"),
             ezviz_base=os.environ.get("EZVIZ_BASE_URL", "https://open.ezvizlife.com"),
-            ezviz_daily_budget=int(os.environ.get("EZVIZ_DAILY_BUDGET", "900")),
+            ezviz_daily_budget=int(os.environ.get("EZVIZ_DAILY_BUDGET", "9000")),
+            ezviz_capture_budget=int(os.environ.get("EZVIZ_CAPTURE_BUDGET", "500")),
             models_dir=Path(os.environ.get("MODELS_DIR", Path(__file__).resolve().parent.parent / "models")),
             match_threshold=float(os.environ.get("MATCH_THRESHOLD", "0.42")),
             match_margin=float(os.environ.get("MATCH_MARGIN", "0.05")),
