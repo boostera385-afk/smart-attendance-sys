@@ -61,6 +61,25 @@ First login asks for a one-time developer profile: Business · Pastry Marketing 
 Live stream fails with **60019 "Encryption is enabled"** → in the EZVIZ app: camera › ⚙ Settings › **Video Encryption: off** (at least the entrance/exit cameras),
 or keep it on and supply each camera's 6-letter verification code (from its sticker) to the worker.
 
+### EZVIZ quota & free period — how to check (added 2026-11-30)
+
+| What | Link |
+|---|---|
+| Sign in (Singapore region) | https://isgpopen.ezviz.com/console/login.html → *By email* |
+| Console home → *My Application* → your app (**Presence**) → usage / package / expiry | https://isgpopen.ezviz.com/console/home.html |
+| Published plans & limits | https://isaopen.ezviz.com/price |
+| Custom package / quota questions | open-team@ezvizlife.com |
+
+Published free plan: **10 devices, 1 Mbps, 10,000 general calls/day, 1,000 snapshot (capture) calls/day,
+20 calls/min/device, free for 120 days** from developer sign-up (ours: ~2026-11-26 → ends ~**2027-03-26**,
+confirm in the console). After that live video needs the paid E1 plan (599.99 USD/year).
+
+Check in the console: today's call count, the daily limit actually applied to our app (on 2026-11-30 the
+live-address call was refused with **10007 "Call times reach the upper-limit: 1000"**), and the package end date.
+
+Worker budget (env, per UTC day): `EZVIZ_DAILY_BUDGET=9000`, `EZVIZ_CAPTURE_BUDGET=500`. In stream mode
+the worker needs ~100–200 calls/day for 2 cameras; only snapshot fallback can burn the quota.
+
 ## 3. Resend (sending emails)
 
 1. **resend.com** → sign up → **API Keys** › *Create API key* (permission: Sending) → `RESEND_API_KEY` (`re_…`).
