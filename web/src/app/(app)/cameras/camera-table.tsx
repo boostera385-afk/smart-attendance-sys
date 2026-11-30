@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState, NativeSelect, StatusPill } from "@/components/form-bits";
+import { ATTENDANCE_CAMERA_ALLOWLIST, isAttendanceCameraAllowed, MAX_ATTENDANCE_CAMERAS } from "@/lib/attendance-cameras";
 import { fmtDateTime } from "@/lib/format";
 import { importCameras, testCamera, updateCamera } from "./actions";
 
@@ -86,8 +87,14 @@ export function CameraTable({ rows, departments }: { rows: Row[]; departments: {
       router.refresh();
     });
 
+  const activeCount = rows.filter((r) => r.role !== "disabled").length;
+  const full = activeCount >= MAX_ATTENDANCE_CAMERAS;
+
   return (
     <>
+      <p className="mb-2 text-sm text-muted-foreground">
+        {activeCount} of {MAX_ATTENDANCE_CAMERAS} attendance cameras on. Allowed: {ATTENDANCE_CAMERA_ALLOWLIST.join(", ")}.
+      </p>
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
@@ -118,11 +125,14 @@ export function CameraTable({ rows, departments }: { rows: Row[]; departments: {
                     onChange={(e) => save(c.id, { role: e.target.value as NonNullable<Parameters<typeof updateCamera>[1]["role"]> })}
                   >
                     {ROLE_OPTIONS.map(([v, l]) => (
-                      <option key={v} value={v}>
+                      <option key={v} value={v} disabled={v !== "disabled" && c.role === "disabled" && (!isAttendanceCameraAllowed(c) || full)}>
                         {l}
                       </option>
                     ))}
                   </NativeSelect>
+                  {!isAttendanceCameraAllowed(c) && (
+                    <span className="mt-0.5 block text-xs text-muted-foreground">Not on attendance list</span>
+                  )}
                 </TableCell>
                 <TableCell>
                   <NativeSelect

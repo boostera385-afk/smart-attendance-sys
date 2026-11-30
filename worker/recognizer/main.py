@@ -27,6 +27,16 @@ from .faces import FaceEngine, Gallery, Voter, decode_image
 from .supa import Supa, parse_vector, vector_literal
 
 log = logging.getLogger("worker")
+
+# Keep in sync with web/src/lib/attendance-cameras.ts (developer-controlled).
+MAX_ATTENDANCE_CAMERAS = 2
+ATTENDANCE_CAMERA_ALLOWLIST = ["Outdoor", "BD7961400"]
+
+
+def attendance_camera_allowed(cam: dict) -> bool:
+    name = (cam.get("name") or "").lower()
+    return any(cam.get("ezviz_serial") == e or e.lower() in name for e in ATTENDANCE_CAMERA_ALLOWLIST)
+
 shutdown = threading.Event()
 
 
@@ -57,6 +67,11 @@ class Worker:
             "select": "id,organization_id,name,ezviz_serial,ezviz_channel,role,fps,match_threshold,department_id,connection,rtsp_url",
             "role": "neq.disabled",
         })
+        allowed = [c for c in cams if attendance_camera_allowed(c)]
+        if len(allowed) != len(cams) or len(allowed) > MAX_ATTENDANCE_CAMERAS:
+            log.warning("sync: %d cameras on, using %d (allowlist %s, max %d)",
+                        len(cams), min(len(allowed), MAX_ATTENDANCE_CAMERAS), ATTENDANCE_CAMERA_ALLOWLIST, MAX_ATTENDANCE_CAMERAS)
+        cams = allowed[:MAX_ATTENDANCE_CAMERAS]
         emps = self.db.select("employees", {"select": "id,department_id", "status": "eq.active"})
         active = {e["id"] for e in emps}
         rows: list[tuple[str, list[float]]] = []

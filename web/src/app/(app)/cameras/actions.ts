@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { isAttendanceCameraAllowed, MAX_ATTENDANCE_CAMERAS } from "@/lib/attendance-cameras";
 import { fail, isAdminRole, requireRole, type ActionResult } from "@/lib/auth";
 import { capture, liveCheck, listDevices } from "@/lib/ezviz";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -73,6 +74,19 @@ export async function updateCamera(
     }
     if (patch.name != null && !patch.name.trim()) return { ok: false, message: "Name can't be empty." };
     const supabase = await createClient();
+    if (patch.role && patch.role !== "disabled") {
+      const { data: cams, error: camErr } = await supabase.from("cameras").select("id, name, ezviz_serial, role");
+      if (camErr) throw camErr;
+      const cam = cams?.find((c) => c.id === id);
+      if (!cam) return { ok: false, message: "Camera not found." };
+      if (!isAttendanceCameraAllowed(cam)) {
+        return { ok: false, message: `${cam.name} isn't on the attendance camera list. Ask the developer to add it.` };
+      }
+      const active = (cams ?? []).filter((c) => c.id !== id && c.role !== "disabled").length;
+      if (active >= MAX_ATTENDANCE_CAMERAS) {
+        return { ok: false, message: `Only ${MAX_ATTENDANCE_CAMERAS} cameras can be on at once. Turn another one off first.` };
+      }
+    }
     const { data, error } = await supabase.from("cameras").update(patch).eq("id", id).select("name, role").single();
     if (error) throw error;
     await createAdminClient().from("audit_log").insert({

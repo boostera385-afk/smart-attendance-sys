@@ -139,6 +139,10 @@ Presence-only cameras (inside team rooms) never create check-ins; they only upda
 Current cameras (from EZVIZ Studio): BD79…, DELIV…, FB RO…, H6C(B…) ×3, ND, OFFICE, Outdo…, SEO;
 groups: ND TEAM, Facebook team. **Need: which cameras face entrance/exit doors at face height.**
 
+**Decided 2026-11-30:** only **1 camera (max 2)** is enabled for attendance (entrance/exit). All other
+cameras stay **Disabled** for attendance. The worker processes only those 1–2 streams, so a small free
+VPS (e.g. Oracle Always Free ARM 2 OCPU / 12 GB) is enough for the accuracy test.
+
 ---
 
 ## 7A. Shifts, breaks & schedules
