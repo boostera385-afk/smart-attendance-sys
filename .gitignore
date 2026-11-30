@@ -35,3 +35,6 @@ worker/models/
 
 # local worker log
 worker/worker.log
+
+# worker VPS secrets
+worker/vps/worker.env

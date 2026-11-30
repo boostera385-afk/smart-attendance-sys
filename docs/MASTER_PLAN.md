@@ -13,7 +13,7 @@ Runs entirely on **Vercel + Supabase + EZVIZ cameras** (no office server).
 |---|---|
 | App type | **One web app, installable as PWA** (desktop, Android, iOS). No separate mobile apps. |
 | Audience | Internal staff only, but reachable from the internet (no network/IP restriction). Access controlled by login. |
-| Hosting | **Vercel** (web app + API + recognition worker as Vercel Daemon) |
+| Hosting | **Vercel** (web app + API). Recognition worker (Docker): **Dec 2026 test on Google Cloud trial / OVHcloud credit VPS** (`worker/vps/setup.sh`), move to **Oracle Always Free** when capacity is available. Vercel Daemon kept only until the VPS worker runs — Hobby allowance is ~10 vCPU-h/month. Run **one worker at a time**. |
 | Backend | **Supabase cloud** (Postgres + pgvector, Auth, RLS, Realtime, Storage, Edge Functions, pg_cron) |
 | Cameras | Existing **EZVIZ** cameras (mainly **H6c Pro**), all under one EZVIZ account (seen in EZVIZ Studio) |
 | Camera connection | **EZVIZ Cloud (Open Platform API)** by default; **LAN RTSP** selectable as fallback per camera |

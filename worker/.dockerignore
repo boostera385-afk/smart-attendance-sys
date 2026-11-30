@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 tests/
 .env*
+vps/
+.venv/
