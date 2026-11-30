@@ -21,6 +21,7 @@ class Config:
     ezviz_key: str
     ezviz_secret: str
     ezviz_base: str
+    ezviz_daily_budget: int     # our own cap on EZVIZ API calls per UTC day (account quota is 1000)
     models_dir: Path
     match_threshold: float      # cosine similarity needed to accept a match (camera override wins)
     match_margin: float         # best must beat the next person by this much
@@ -28,7 +29,7 @@ class Config:
     vote_window: float          # … within this many seconds
     sighting_interval: float    # min seconds between DB writes per person per camera
     min_face_px: int            # faces smaller than this (width) are ignored
-    snapshot_interval: float    # seconds between captures in snapshot mode
+    snapshot_interval: float    # seconds between captures in snapshot mode (each one is an EZVIZ API call)
     health_port: int
 
     @staticmethod
@@ -39,6 +40,7 @@ class Config:
             ezviz_key=_env("EZVIZ_APP_KEY"),
             ezviz_secret=_env("EZVIZ_APP_SECRET"),
             ezviz_base=os.environ.get("EZVIZ_BASE_URL", "https://open.ezvizlife.com"),
+            ezviz_daily_budget=int(os.environ.get("EZVIZ_DAILY_BUDGET", "900")),
             models_dir=Path(os.environ.get("MODELS_DIR", Path(__file__).resolve().parent.parent / "models")),
             match_threshold=float(os.environ.get("MATCH_THRESHOLD", "0.42")),
             match_margin=float(os.environ.get("MATCH_MARGIN", "0.05")),
@@ -46,6 +48,6 @@ class Config:
             vote_window=float(os.environ.get("VOTE_WINDOW_SECONDS", "20")),
             sighting_interval=float(os.environ.get("SIGHTING_INTERVAL_SECONDS", "60")),
             min_face_px=int(os.environ.get("MIN_FACE_PX", "60")),
-            snapshot_interval=float(os.environ.get("SNAPSHOT_INTERVAL_SECONDS", "3")),
+            snapshot_interval=float(os.environ.get("SNAPSHOT_INTERVAL_SECONDS", "30")),
             health_port=int(os.environ.get("HEALTH_PORT", "8080")),
         )

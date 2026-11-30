@@ -22,7 +22,7 @@ import cv2
 import numpy as np
 
 from .config import Config
-from .ezviz import Ezviz, EzvizError
+from .ezviz import QUOTA_CODE, Ezviz, EzvizError
 from .faces import FaceEngine, Gallery, Voter, decode_image
 from .supa import Supa, parse_vector, vector_literal
 
@@ -55,7 +55,7 @@ class Worker:
     def __init__(self, cfg: Config):
         self.cfg = cfg
         self.db = Supa(cfg.supabase_url, cfg.supabase_key)
-        self.ez = Ezviz(cfg.ezviz_key, cfg.ezviz_secret, cfg.ezviz_base)
+        self.ez = Ezviz(cfg.ezviz_key, cfg.ezviz_secret, cfg.ezviz_base, cfg.ezviz_daily_budget)
         self.engine = FaceEngine(cfg.models_dir)
         self.state = State()
         self.threads: dict[str, threading.Thread] = {}
@@ -188,6 +188,10 @@ class Worker:
                     continue
                 except EzvizError as e:
                     self.state.camera_health[cam["id"]] = ("error", str(e))
+                    if e.code == QUOTA_CODE:  # no point retrying or falling back to snapshots
+                        log.warning("%s stream: %s — waiting 10 min", cam["name"], e)
+                        shutdown.wait(600)
+                        continue
                     stream_failures += 1
                     log.warning("%s stream: %s", cam["name"], e)
                 except Exception as e:  # noqa: BLE001

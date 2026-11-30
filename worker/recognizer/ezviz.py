@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 
 import httpx
+
+log = logging.getLogger("ezviz")
+
+QUOTA_CODE = "10007"          # "Call times reach the upper-limit" (account daily quota)
+QUOTA_PAUSE_SECONDS = 30 * 60
 
 
 class EzvizError(RuntimeError):
@@ -15,21 +21,46 @@ class EzvizError(RuntimeError):
 
 
 class Ezviz:
-    def __init__(self, key: str, secret: str, base: str):
+    def __init__(self, key: str, secret: str, base: str, daily_budget: int = 900):
         self.key, self.secret, self.base = key, secret, base
+        self.daily_budget = daily_budget
         self.http = httpx.Client(timeout=20)
         self._token: str | None = None
         self._domain = base
         self._expires = 0.0
         self._lock = threading.Lock()
+        self._qlock = threading.Lock()
+        self._blocked_until = 0.0
+        self._day = ""
+        self._calls = 0
 
     def _post(self, url: str, fields: dict) -> dict:
+        self._spend()
         r = self.http.post(url, data=fields)
         r.raise_for_status()
         j = r.json()
-        if str(j.get("code")) != "200":
-            raise EzvizError(str(j.get("code")), str(j.get("msg")))
+        code = str(j.get("code"))
+        if code == QUOTA_CODE:
+            with self._qlock:
+                self._blocked_until = time.time() + QUOTA_PAUSE_SECONDS
+            log.warning("EZVIZ daily call limit reached — pausing all EZVIZ calls for %d min", QUOTA_PAUSE_SECONDS // 60)
+        if code != "200":
+            raise EzvizError(code, str(j.get("msg")))
         return j.get("data") or {}
+
+    def _spend(self) -> None:
+        """Counts calls against our own daily budget and refuses while EZVIZ has us rate-limited."""
+        with self._qlock:  # separate lock: token() already holds self._lock while posting
+            now = time.time()
+            if now < self._blocked_until:
+                left = int(self._blocked_until - now) // 60 + 1
+                raise EzvizError(QUOTA_CODE, f"daily call limit reached, paused {left} more min")
+            day = time.strftime("%Y-%m-%d", time.gmtime(now))
+            if day != self._day:
+                self._day, self._calls = day, 0
+            if self._calls >= self.daily_budget:
+                raise EzvizError(QUOTA_CODE, f"worker's own daily budget of {self.daily_budget} calls used (resets 00:00 UTC)")
+            self._calls += 1
 
     def token(self) -> tuple[str, str]:
         with self._lock:
