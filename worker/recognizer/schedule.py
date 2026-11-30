@@ -69,7 +69,7 @@ def active_shifts(shift_rows: list[dict], assignments: list[dict], overrides: li
     picked: dict[str, dict] = {}
     for s in shift_rows:
         if s.get("employee_id") in active_emps:
-            picked[s["id"]] = {**s, "days": s.get("working_days")}
+            picked[f"{s['id']}:{sorted(s.get('working_days') or [])}"] = {**s, "days": s.get("working_days")}
     for a in assignments:
         s = by_id.get(a["shift_id"])
         if not s or a["employee_id"] not in active_emps:
@@ -77,7 +77,8 @@ def active_shifts(shift_rows: list[dict], assignments: list[dict], overrides: li
         frm = dt.date.fromisoformat(a["effective_from"])
         to = dt.date.fromisoformat(a["effective_to"]) if a.get("effective_to") else None
         if frm <= today + dt.timedelta(days=1) and (to is None or to >= today - dt.timedelta(days=1)):
-            picked[f"{s['id']}:{a['employee_id']}"] = {**s, "days": a.get("days") or s.get("working_days")}
+            days = a.get("days") or s.get("working_days")
+            picked[f"{s['id']}:{sorted(days or [])}"] = {**s, "days": days}
     for o in overrides:
         s = by_id.get(o["shift_id"])
         if s and o["employee_id"] in active_emps:
