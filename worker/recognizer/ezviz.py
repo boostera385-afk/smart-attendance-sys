@@ -101,6 +101,14 @@ class Ezviz:
         self._live[key] = (d["url"], expires or time.time() + 86400)
         return d["url"]
 
+    def check_live(self, url: str) -> None:
+        """EZVIZ answers a refused stream with a playlist holding one error clip (…/ErrCode/9053_0.ts).
+        No API call: reads the playlist only."""
+        text = self.http.get(url, follow_redirects=True).text
+        if "/ErrCode/" in text:
+            code = text.split("/ErrCode/", 1)[1].split("_", 1)[0].split(".", 1)[0]
+            raise EzvizError(code, "live stream refused (EZVIZ sends an error clip instead of video)")
+
     def capture(self, serial: str, channel: int) -> bytes:
         d = self.call("/api/lapp/device/capture", "capture", deviceSerial=serial, channelNo=channel)
         r = self.http.get(d["picUrl"])

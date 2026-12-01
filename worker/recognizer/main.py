@@ -197,6 +197,8 @@ class Worker:
                 try:
                     url = cam["rtsp_url"] if cam.get("connection") != "ezviz_cloud" and cam.get("rtsp_url") else \
                         self.ez.hls_url(cam["ezviz_serial"], cam["ezviz_channel"])
+                    if cam.get("connection") == "ezviz_cloud":
+                        self.ez.check_live(url)
                     cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
                     if not cap.isOpened():
                         if cam.get("connection") == "ezviz_cloud":
