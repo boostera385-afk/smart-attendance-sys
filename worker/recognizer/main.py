@@ -32,7 +32,7 @@ log = logging.getLogger("worker")
 
 # Keep in sync with web/src/lib/attendance-cameras.ts (developer-controlled).
 MAX_ATTENDANCE_CAMERAS = 2
-ATTENDANCE_CAMERA_ALLOWLIST = ["Outdoor", "BD7961400"]
+ATTENDANCE_CAMERA_ALLOWLIST = ["Outdoor"]  # Dec 2026 accuracy test; add "BD7961400" (H6C) after a day of traffic
 
 
 def attendance_camera_allowed(cam: dict) -> bool:

@@ -7,7 +7,8 @@
  */
 export const MAX_ATTENDANCE_CAMERAS = 2;
 
-export const ATTENDANCE_CAMERA_ALLOWLIST = ["Outdoor", "BD7961400"];
+// Dec 2026 accuracy test: Outdoor only. Add "BD7961400" (H6C) after checking a day of EZVIZ traffic.
+export const ATTENDANCE_CAMERA_ALLOWLIST = ["Outdoor"];
 
 export function isAttendanceCameraAllowed(cam: { name: string; ezviz_serial: string | null }): boolean {
   const name = cam.name.toLowerCase();
