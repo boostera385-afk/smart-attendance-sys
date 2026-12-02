@@ -12,4 +12,7 @@ Get-Content "..\web\.env.local" | Where-Object { $_ -match '^\s*([A-Z0-9_]+)\s*=
 $env:MODELS_DIR = Join-Path $PSScriptRoot "models"
 $env:PYTHONUNBUFFERED = "1"
 
-& .\.venv\Scripts\python.exe -m recognizer 2>&1 | Tee-Object -FilePath (Join-Path $PSScriptRoot "worker.log") -Append
+# Python logs to stderr; Windows PowerShell 5.1 would stop on the first line with "Stop".
+$ErrorActionPreference = "Continue"
+$log = Join-Path $PSScriptRoot "worker.log"
+& .\.venv\Scripts\python.exe -m recognizer 2>&1 | ForEach-Object { "$_" } | ForEach-Object { Add-Content -LiteralPath $log -Value $_ -Encoding UTF8; $_ }

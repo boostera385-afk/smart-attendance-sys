@@ -24,9 +24,14 @@ import numpy as np
 
 from .config import Config
 from .ezviz import QUOTA_CODE, Ezviz, EzvizError
-from .faces import FaceEngine, Gallery, Voter, decode_image
+from .faces import FaceEngine, Gallery, Voter, decode_image, frame_due
 from .schedule import Margins, active_shifts, is_active, next_change
 from .supa import Supa, parse_vector, vector_literal
+
+try:
+    import winsound  # Windows only: the worker on an office PC beeps when it records someone
+except ImportError:
+    winsound = None  # type: ignore[assignment]
 
 log = logging.getLogger("worker")
 
@@ -40,6 +45,23 @@ def attendance_camera_allowed(cam: dict) -> bool:
     return any(cam.get("ezviz_serial") == e or e.lower() in name for e in ATTENDANCE_CAMERA_ALLOWLIST)
 
 shutdown = threading.Event()
+
+
+def beep(action: str | None) -> None:
+    """Two rising tones for a recorded check-in/out, one short tone for a repeat sighting in camera test mode."""
+    tones = {"check_in": [(880, 150), (1320, 250)], "shadow_check_in": [(880, 150), (1320, 250)],
+             "check_out": [(1320, 150), (880, 250)], "shadow_seen": [(880, 120)]}.get(action or "")
+    if not winsound or not tones:
+        return
+
+    def play() -> None:
+        try:
+            for freq, ms in tones:
+                winsound.Beep(freq, ms)
+        except RuntimeError as e:  # no sound device
+            log.warning("beep: %s", e)
+
+    threading.Thread(target=play, daemon=True).start()
 
 
 class State:
@@ -205,7 +227,7 @@ class Worker:
                             self.ez.hls_url(cam["ezviz_serial"], cam["ezviz_channel"], fresh=True)  # address may be stale
                         raise RuntimeError("stream did not open")
                     # EZVIZ starts the HLS stream on demand: the first segment can take 10–40 s
-                    last = 0.0
+                    last: tuple[float, float] | None = None  # (video time, clock) of the last sampled frame
                     got_frame = False
                     last_ok = time.time()
                     last_window_check = time.time()
@@ -227,10 +249,11 @@ class Worker:
                             stream_failures = 0
                             self.state.camera_health[cam["id"]] = ("online", None)
                             log.info("%s: live stream receiving frames", cam["name"])
-                        if last_ok - last >= 1 / fps:
+                        pos = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000
+                        if frame_due(pos, last_ok, last, 1 / fps):
                             ok, frame = cap.retrieve()
                             if ok:
-                                last = last_ok
+                                last = (pos, last_ok)
                                 yield frame
                     cap.release()
                     if not got_frame:
@@ -332,6 +355,7 @@ class Worker:
                 "p_camera": cam["id"], "p_employee": emp, "p_confidence": round(score, 3), "p_snapshot": path,
             }) or {}
             action = res.get("action")
+            beep(action)
             kept = ("check_in", "check_out", "shadow_check_in")  # shadow = camera test mode (portal is official)
             if path and action not in kept:
                 self.db.remove("snapshots", [path])  # plain sightings keep no image

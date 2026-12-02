@@ -92,6 +92,17 @@ class FaceEngine:
         return buf.tobytes() if ok else b""
 
 
+def frame_due(pos: float, now: float, last: tuple[float, float] | None, step: float) -> bool:
+    """Is it time to sample a frame? `pos` is the frame's video time, `now` the clock, `last` both for the last sample.
+    EZVIZ HLS arrives in ~4 s bursts, so spacing by the clock would skip almost all of each burst."""
+    if last is None:
+        return True
+    if pos <= 0:  # no video timestamps: use the clock
+        return now - last[1] >= step
+    # abs: timestamps can restart; 5 s clock limit: timestamps can freeze
+    return abs(pos - last[0]) >= step or now - last[1] >= 5
+
+
 def decode_image(data: bytes) -> np.ndarray | None:
     arr = np.frombuffer(data, np.uint8)
     return cv2.imdecode(arr, cv2.IMREAD_COLOR)
