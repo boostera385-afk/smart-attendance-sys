@@ -51,6 +51,7 @@ Supabase › Authentication › URL configuration: Site URL = the app URL; Redir
 ```powershell
 cd web
 npm run build        # must pass
+cd ..                # deploy from the repo root (the Vercel project's root directory is already web)
 vercel --prod
 ```
 
