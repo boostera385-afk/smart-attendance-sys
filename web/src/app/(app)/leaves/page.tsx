@@ -46,7 +46,10 @@ async function Leaves() {
   const year = Number(todayLocal().slice(0, 4));
   const approver = isApproverRole(v.role);
 
-  const [{ data: types }, { data: mine }, { data: balances }, queue] = await Promise.all([
+  const today = todayLocal();
+  const shiftDate = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+  const [{ data: types }, { data: mine }, { data: balances }, queue, { data: daysOff }] = await Promise.all([
     supabase.from("leave_types").select("id, name, paid, yearly_quota, monthly_limit, document_required_after_days").eq("active", true).order("name"),
     v.employeeId
       ? supabase.from("leaves").select(LEAVE_COLS).eq("employee_id", v.employeeId).order("start_date", { ascending: false }).limit(30)
@@ -56,6 +59,9 @@ async function Leaves() {
       : Promise.resolve({ data: [] }),
     approver
       ? supabase.from("leaves").select(LEAVE_COLS).or("status.eq.pending,cancel_requested.eq.true").order("start_date").limit(100)
+      : Promise.resolve({ data: [] }),
+    v.employeeId
+      ? supabase.rpc("my_days_off", { p_from: shiftDate(-30), p_to: shiftDate(365) })
       : Promise.resolve({ data: [] }),
   ]);
   const recent = approver
@@ -90,7 +96,7 @@ async function Leaves() {
               <CardDescription>Working days are counted from your own schedule. Holidays and days off are skipped.</CardDescription>
             </CardHeader>
             <CardContent>
-              <LeaveRequestForm types={typeRows} today={todayLocal()} />
+              <LeaveRequestForm types={typeRows} today={today} daysOff={(daysOff ?? []) as string[]} />
             </CardContent>
           </Card>
         )}

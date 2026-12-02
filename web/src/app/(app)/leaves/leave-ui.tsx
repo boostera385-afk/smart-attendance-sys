@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BotIcon, CheckIcon, FileTextIcon, Loader2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -39,13 +39,32 @@ type TypeRow = { id: string; name: string; paid: boolean; quota: number | null; 
 
 const dates = (l: LeaveRow) => (l.start === l.end ? fmtDate(l.start) : `${fmtDate(l.start)} – ${fmtDate(l.end)}`);
 
-export function LeaveRequestForm({ types, today }: { types: TypeRow[]; today: string }) {
+const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/** Calendar days in the range that are not days off. The database does the final check. */
+function countWorkingDays(from: string, to: string, off: Set<string>): number {
+  let n = 0;
+  for (let d = from, i = 0; d <= to && i < 400; d = nextDay(d), i++) if (!off.has(d)) n++;
+  return n;
+}
+
+function firstWorkingDay(from: string, off: Set<string>): string {
+  let d = from;
+  for (let i = 0; i < 60; i++, d = nextDay(d)) if (!off.has(d)) return d;
+  return from;
+}
+
+export function LeaveRequestForm({ types, today, daysOff }: { types: TypeRow[]; today: string; daysOff: string[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [typeId, setTypeId] = useState(types[0]?.id ?? "");
   const [half, setHalf] = useState(false);
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const off = useMemo(() => new Set(daysOff), [daysOff]);
+  const [from, setFrom] = useState(() => firstWorkingDay(today, off));
+  const [to, setTo] = useState(from);
+  const end = half ? from : to;
+  const valid = Boolean(from && end && end >= from);
+  const working = valid ? countWorkingDays(from, end, off) : 0;
   const t = types.find((x) => x.id === typeId);
 
   return (
@@ -94,6 +113,13 @@ export function LeaveRequestForm({ types, today }: { types: TypeRow[]; today: st
           </Field>
         )}
       </div>
+      {valid && (
+        <p role="status" className={working ? "text-xs text-muted-foreground" : "text-xs text-danger"}>
+          {working
+            ? `Counts as ${half ? "0.5 day" : `${working} working day${working === 1 ? "" : "s"}`}. Days off and holidays are not deducted.`
+            : "You are already off on the selected date(s), so no leave is needed. Choose a working day."}
+        </p>
+      )}
       <Field label="Reason" htmlFor="reason">
         <Textarea id="reason" name="reason" required />
       </Field>
@@ -101,7 +127,7 @@ export function LeaveRequestForm({ types, today }: { types: TypeRow[]; today: st
         <Input id="document" name="document" type="file" accept="application/pdf,image/*" />
       </Field>
       {half && <input type="hidden" name="halfDay" value="on" />}
-      <Button type="submit" disabled={pending || !types.length}>
+      <Button type="submit" disabled={pending || !types.length || !working}>
         {pending && <Loader2Icon className="animate-spin" />} Send request
       </Button>
     </form>
