@@ -86,6 +86,10 @@ the worker needs ~100–200 calls/day for 2 cameras; only snapshot fallback can 
 2. **Domains** › *Add domain* (e.g. `yourcompany.com`) → add the DNS records it shows → wait for *Verified*.
 3. `MAIL_FROM` = `Presence <attendance@yourcompany.com>`.
    Before the domain is verified you can test with `Presence <onboarding@resend.dev>` (sends only to your own Resend email).
+4. **Invite email** (after the domain is verified): Supabase › Authentication › Emails › SMTP settings › enable custom SMTP:
+   host `smtp.resend.com`, port `465`, user `resend`, password = Resend API key, sender = the `MAIL_FROM` address, name `Presence`.
+   Then Templates › *Invite user*: subject `Your Presence account invitation from Pastry Marketing`, body = `supabase/templates/invite.html`.
+   The free plan doesn't allow template edits without custom SMTP.
 
 ## 4. Cron secret
 

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>Welcome to Presence</title>
+<style>
+  body{margin:0;padding:0;width:100%!important;-webkit-text-size-adjust:100%}
+  a{color:#1B1B5E}
+  @media (max-width:620px){.container{width:100%!important}.px{padding-left:20px!important;padding-right:20px!important}}
+  @media (prefers-color-scheme:dark){
+    .bg{background:#11151c!important}.card{background:#1a2029!important;border-color:#2a313c!important}
+    .panel{background:#151a22!important;border-color:#2a313c!important}
+    .rowline{border-color:#2a313c!important}
+    .strong,h1{color:#eef1f5!important}.muted{color:#9aa3b2!important}.body{color:#d4d9e1!important}
+  }
+</style>
+<!--[if mso]><style>table,td,div,p,a{font-family:Arial,sans-serif!important}</style><![endif]-->
+</head>
+<body class="bg" style="margin:0;padding:0;background:#f3f5f8">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all">Set your password to activate your Presence account.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#f3f5f8">
+<tr><td align="center" style="padding:28px 12px">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="container" style="width:600px;max-width:600px">
+    <tr><td class="px" style="padding:0 8px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td width="32" height="32" align="center" valign="middle" bgcolor="#1B1B5E" style="border-radius:9px;color:#fff;font-size:16px;font-weight:700;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">&#10003;</td>
+        <td style="padding-left:10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;font-weight:700;color:#1d2433" class="strong">Presence</td>
+        <td style="padding-left:8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#6b7486" class="muted">by <b>Pastry Marketing</b></td>
+      </tr></table>
+    </td></tr>
+    <tr><td class="card px" style="background:#ffffff;border:1px solid #e4e8ee;border-radius:16px;padding:32px 36px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+      
+      <h1 style="margin:0 0 12px;font-size:22px;line-height:30px;font-weight:700;color:#1d2433">Welcome to Presence</h1>
+      <p class="body" style="margin:0 0 8px;font-size:16px;line-height:24px;color:#2f3747">{{ if .Data.full_name }}Dear {{ .Data.full_name }},{{ else }}Hello,{{ end }}</p>
+      <p class="body" style="margin:0;font-size:16px;line-height:24px;color:#2f3747">Pastry Marketing has created an account for you on Presence, our attendance and leave system. To activate it, accept this invitation and choose a password.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="panel" style="margin:20px 0;border:1px solid #e4e8ee;border-radius:12px;border-collapse:separate;background:#fafbfc">
+        <tr>
+          <td class="muted rowline" style="padding:11px 16px;font-size:14px;color:#6b7486;width:42%">Sign-in email</td>
+          <td class="strong rowline" style="padding:11px 16px;font-size:14px;color:#1d2433;font-weight:600;">{{ .Email }}</td></tr>
+      </table><div style="margin:24px 0 8px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-table;margin:4px 8px 4px 0"><tr>
+    <td align="center" bgcolor="#1B1B5E" style="border-radius:10px;border:1px solid #1B1B5E">
+      <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=invite" style="height:44px;v-text-anchor:middle;width:200px" arcsize="22%" fillcolor="#1B1B5E" strokecolor="#1B1B5E"><center style="color:#C5D92D;font-family:Arial;font-size:15px;font-weight:bold">Accept invitation</center></v:roundrect><![endif]-->
+      <!--[if !mso]><!--><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=invite" target="_blank" style="display:inline-block;padding:12px 22px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;line-height:20px;color:#C5D92D;text-decoration:none;border-radius:10px">Accept invitation</a><!--<![endif]-->
+    </td></tr></table></div>
+      <p class="muted" style="margin:20px 0 0;font-size:13px;line-height:20px;color:#6b7486">For your security, this link works once and expires in 1 hour. If it has expired, ask HR to send a new invitation. If you were not expecting this email, you can ignore it.</p>
+    </td></tr>
+    <tr><td class="px" align="center" style="padding:20px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#8a93a3">
+      <span class="muted">Automatic message from Pastry Marketing's attendance system. You receive it because an account was created for you.<br>
+      Questions? Please contact HR.<br><br>
+      &copy; 2026 Pastry Marketing. All rights reserved. This email and its contents are confidential and intended for Pastry Marketing staff only.</span>
+    </td></tr>
+  </table>
+</td></tr></table>
+</body></html>
