@@ -20,12 +20,14 @@ The **OpenAI key is not in any file** — an admin pastes it in the app: **Setti
    - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
    - **Publishable key** (`sb_publishable_…`) → `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - **Secret key** (`sb_secret_…`, click *Reveal*) → `SUPABASE_SECRET_KEY` — server only, never share.
-3. Apply the database (from the project folder):
+3. Apply the database (from the project folder). **Only for a brand-new, empty project:**
    ```powershell
    npx supabase login
    npx supabase link --project-ref <project-ref>      # the abcdefgh part of the URL
    npx supabase db push                               # runs supabase/migrations/*
    ```
+   ⚠ The live project (`sphllsmxahuaapxpbvmk`) has a different migration history — **never `db push` or
+   `db reset` there**. Apply each new file on its own as shown in `docs/DEPLOY.md` §1.
 4. **Vault secrets** for scheduled jobs: Dashboard › **Project Settings › Vault** › *Add new secret*:
    - `project_url` = your Project URL
    - `cron_secret` = the same value as `CRON_SECRET` (step 4 below)
@@ -123,12 +125,12 @@ Recommended: import from GitHub so every push deploys automatically.
 3. Environment Variables: add the values from `web/.env.local`
    (set `NEXT_PUBLIC_APP_URL` to the Vercel URL). Deploy.
 
-Or with the CLI (from the `web` folder):
+Or with the CLI — from the **repo root** (the project's Root Directory setting is already `web`, so
+running from `web/` would look for `web/web`):
 ```powershell
-cd web
-vercel link                                  # create/link the project (root = web)
-# push every filled line of .env.local to Production:
-Get-Content .env.local | Where-Object { $_ -match '^[A-Z_]+=.+' } | ForEach-Object {
+vercel link                                  # create/link the project (Root Directory = web)
+# push every filled line of web/.env.local to Production:
+Get-Content web\.env.local | Where-Object { $_ -match '^[A-Z_]+=.+' } | ForEach-Object {
   $k, $v = $_ -split '=', 2; $v | vercel env add $k production
 }
 vercel --prod

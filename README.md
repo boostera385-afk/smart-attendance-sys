@@ -10,7 +10,7 @@ Face-recognition office attendance using existing **EZVIZ** cameras — installa
 | `web/` | Next.js PWA dashboard (Tailwind v4, shadcn/ui, Motion, Recharts, OKLCH theme) |
 | `supabase/migrations/` | Database schema, RLS, schedules, payroll, leave review, cron jobs |
 | `supabase/functions/` | Edge Functions: `send-notifications` (emails), `review-leave` (AI leave review), shared email templates |
-| `worker/` | Recognition worker (`recognizer/`, Docker / Vercel Daemon) + EZVIZ probe script |
+| `worker/` | Recognition worker (`recognizer/`, Docker on a VPS via `vps/setup.sh`, or this PC via `run-local.ps1`) + EZVIZ probe script |
 | `docs/` | Master plan, env setup, **go-live checklist (`docs/DEPLOY.md`)** |
 
 ## Run the dashboard locally
@@ -22,6 +22,12 @@ npm run dev        # http://localhost:3000 — demo data until Supabase keys are
 ```
 
 Copy `web/.env.example` to `web/.env.local` and fill in Supabase keys to go live.
+
+## Run the worker tests
+
+```powershell
+worker\.venv\Scripts\python -m unittest discover worker/tests
+```
 
 ## Test EZVIZ access (Phase 0)
 

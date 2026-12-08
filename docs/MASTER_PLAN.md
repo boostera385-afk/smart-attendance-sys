@@ -28,7 +28,7 @@ Runs entirely on **Vercel + Supabase + EZVIZ cameras** (no office server).
 EZVIZ cameras ──► EZVIZ Cloud (Open Platform API: token, devices, stream, capture, PTZ, voice)
                          │
                          ▼
-          Vercel Daemon — Recognition Worker (Python, Docker, CPU)
+          VPS (Docker) — Recognition Worker (Python, CPU)
             pull frames (2–3 fps / entrance camera)
             → detect face (YuNet/SCRFD) → quality filter → track (ByteTrack)
             → liveness → embedding (AuraFace, Apache-2.0) → match (pgvector)
@@ -72,7 +72,7 @@ embeddings and one small face-crop snapshot per check-in/out are stored in Supab
 | Realtime | Supabase Realtime on `attendance_events` / `attendance_days` |
 | Files | Supabase Storage private buckets: `faces`, `snapshots` (signed URLs only) |
 | Scheduled jobs | `pg_cron`: mark absents, auto check-out, daily summaries |
-| Worker | Python 3.12, OpenCV, ONNX Runtime, numpy, httpx — Vercel Daemon (Docker) |
+| Worker | Python 3.12, OpenCV, ONNX Runtime, numpy, httpx — Docker on a VPS (`worker/vps/setup.sh`); Vercel Daemon removed 2026-11-30 |
 | Email | Resend (or company SMTP) via Supabase Edge Function |
 | Sheets | Google Sheets API (service account) via Edge Function |
 | AI assistant | Claude via Edge Function ("Who was late 3+ times this month?") |
@@ -527,7 +527,7 @@ Settings › Confirmation
 | Phase | Duration | Deliverables |
 |---|---|---|
 | **0. Foundation** | ~2 days | Repo scaffold (Next.js PWA + worker), Supabase schema + RLS migrations, **EZVIZ probe script** (token, devices, snapshot, PTZ capability, voice test), camera placement decision |
-| **1. Recognition** | ~2 weeks | Worker: EZVIZ frames → detection/recognition → attendance events in Supabase; deploy as Vercel Daemon; live feed |
+| **1. Recognition** | ~2 weeks | Worker: EZVIZ frames → detection/recognition → attendance events in Supabase; deploy on a VPS (Docker); live feed |
 | **2. Dashboard** | ~2 weeks | Auth + roles, cameras page, employees + enrollment, **shifts + roster**, attendance, unknown faces |
 | **3. Confirmation & reports** | ~1–2 weeks | Camera voice, automatic emails, push, Sheets sync, leaves + balances, reports, pg_cron jobs, kiosk |
 | **3b. Payroll** | ~1 week | Salary on employee form, payroll policy, monthly auto-draft, adjustments, approve → payslip emails, PDF |

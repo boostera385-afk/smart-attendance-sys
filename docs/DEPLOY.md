@@ -1,7 +1,7 @@
 # Go-live checklist
 
 Three parts: **database** (Supabase), **web app** (Vercel project `smart-attendance-sys`, root `web/`),
-**recognition worker** (second Vercel project with a Daemon, or any Docker host).
+**recognition worker** (Docker on a VPS — Google Cloud / OVHcloud now, Oracle Always Free later — or this PC).
 
 ## 1. Database migration
 
@@ -10,10 +10,10 @@ sightings → check-in/out (`record_sighting`), auto check-out + absent marking 
 `documents` bucket, and a `channel` column on notifications (email now; WhatsApp/Slack later).
 
 The remote migration history has different version numbers from the files (the earlier ones were applied
-by another tool), so apply this one file directly:
+by another tool), so **never run `supabase db push` or `db reset`** — apply each new file directly:
 
 ```powershell
-cd "C:\Users\Admin\Documents\Kashif\Ai Attendance system"
+cd "C:\Users\Kashif\Documents\Kashif\Face Attendance System\smart-attendance-sys"
 npx supabase link --project-ref sphllsmxahuaapxpbvmk
 npx supabase db query --remote -f supabase/migrations/20261127000000_enrollment_recognition.sql
 ```
@@ -60,22 +60,41 @@ vercel --prod
 The worker reads the cameras (HLS stream, EZVIZ snapshots as fallback), matches faces and writes
 attendance. Models: YuNet (MIT) + AuraFace v1 (Apache-2.0), downloaded at image build.
 
-**Vercel Daemon (Public Beta).** Daemons can't run in a project whose root directory is a subfolder, so
-create a **second Vercel project** from the same repo with root directory = repository root. It uses
-`/vercel.json` (one `recognizer` daemon in `sin1`, next to EZVIZ Singapore). Give it the same
-`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `EZVIZ_APP_KEY`, `EZVIZ_APP_SECRET`, then deploy to
-production (daemons don't run on previews). Logs: project › Logs, source `daemon`.
+The Vercel Daemon was removed on 2026-11-30 (Hobby allowance ~10 vCPU-h/month, and it shared the EZVIZ
+1000-calls/day quota). **Run only one worker at a time** — two workers double the EZVIZ calls and the
+check-ins.
 
-**Or any Docker host** (office PC, VPS):
+**VPS (Google Cloud / OVHcloud now, Oracle Always Free later)** — any Ubuntu server:
+
+```bash
+# upload the worker/ folder, then on the server, inside it:
+cp vps/worker.env.example vps/worker.env    # fill in the keys (never commit this file)
+bash vps/setup.sh                           # installs Docker, builds, starts; re-run after new code
+```
+
+**This Windows PC (testing)** — no Docker, stops when the window closes; reads `web/.env.local`:
+
+```powershell
+cd worker
+python -m venv .venv
+.venv\Scripts\python -m pip install numpy opencv-python-headless onnxruntime httpx
+.venv\Scripts\python download_models.py
+.\run-local.ps1                             # log: worker\worker.log
+```
+
+**Any other Docker host:**
 
 ```powershell
 docker build -t presence-worker worker
 docker run -d --restart unless-stopped --env-file web/.env.local presence-worker
 ```
 
-Optional tuning env vars: `MATCH_THRESHOLD` (0.42), `MATCH_VOTES` (2), `MIN_FACE_PX` (60),
-`SIGHTING_INTERVAL_SECONDS` (60), `SNAPSHOT_INTERVAL_SECONDS` (3). A camera's own threshold
-(Cameras page) wins.
+Optional tuning env vars (defaults from `worker/recognizer/config.py`): `MATCH_THRESHOLD` (0.42),
+`MATCH_MARGIN` (0.05), `MATCH_VOTES` (2), `VOTE_WINDOW_SECONDS` (20), `MIN_FACE_PX` (60),
+`SIGHTING_INTERVAL_SECONDS` (60), `SNAPSHOT_INTERVAL_SECONDS` (30), `MOTION_THRESHOLD` (4),
+`STREAM_WINDOWS` (on), `WINDOW_MARGINS` (60,120,30,180 — minutes before/after shift start, before/after
+shift end), `WORK_TIMEZONE` (Asia/Karachi), `EZVIZ_DAILY_BUDGET` (9000), `EZVIZ_CAPTURE_BUDGET` (500).
+A camera's own threshold (Cameras page) wins.
 
 ## 4. First run
 

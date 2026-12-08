@@ -1,4 +1,4 @@
-# Recognition worker — runs as a Vercel Daemon (see /vercel.json) or anywhere Docker runs.
+# Recognition worker — runs anywhere Docker runs (VPS: see vps/setup.sh).
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MODELS_DIR=/models
